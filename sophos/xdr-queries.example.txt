@@ -1,0 +1,5 @@
+# Static illustration only — per-tenant queries belong in sophos/xdr-queries.generated.txt
+# (created by scripts/New-DeploymentArtifacts.ps1 from deployment.sophos in the customer profile).
+
+# Example shape (field names MUST match your Sophos Live Discover schema):
+# event.type:network_connection AND destination.ip:("172.16.50.*") AND NOT source.ip:("10.20.30.40")

@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Customer-specific — never commit real engagement data
+.env
+profile/customer-profile.json
+terraform/customer.auto.tfvars.json
+sophos/xdr-queries.generated.txt
+
+# Terraform local state / caches (commit .terraform.lock.hcl for reproducible builds)
+.terraform/
+*.tfstate
+*.tfstate.*

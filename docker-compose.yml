@@ -1,0 +1,31 @@
+# Port and published bindings are customer-specific — use .env (see README, New-DeploymentArtifacts.ps1).
+
+services:
+  ssh-hp:
+    image: cowrie/cowrie:latest
+    restart: unless-stopped
+    ports:
+      - "${HONEYPOT_SSH_HOST_PORT:-2222}:2222"
+    environment:
+      - COWRIE_TELNET_ENABLED=no
+    volumes:
+      - cowrie-var:/cowrie/cowrie-git/var
+    networks:
+      - honeynet
+
+  web-hp:
+    image: mendhak/http-https-echo:latest
+    restart: unless-stopped
+    environment:
+      - HTTP_PORT=${HONEYPOT_WEB_CONTAINER_PORT:-8080}
+    ports:
+      - "${HONEYPOT_WEB_HOST_PORT:-8080}:${HONEYPOT_WEB_CONTAINER_PORT:-8080}"
+    networks:
+      - honeynet
+
+volumes:
+  cowrie-var:
+
+networks:
+  honeynet:
+    driver: bridge

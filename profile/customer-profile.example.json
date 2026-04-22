@@ -1,0 +1,100 @@
+{
+  "version": "1.1",
+  "customer": {
+    "id": "cust-example",
+    "displayName": "Example Corp"
+  },
+  "discovery": {
+    "identity": {
+      "model": "hybrid",
+      "authoritative_for_sso": "entra",
+      "domains_fqdn": ["corp.example.com"],
+      "trusts": []
+    },
+    "network": {
+      "topology": "segmented",
+      "segments": [
+        { "name": "user-lan", "cidr": "10.10.0.0/16", "contains": ["workstations"] },
+        { "name": "server-lan", "cidr": "10.20.0.0/16", "contains": ["servers", "dc"] },
+        { "name": "dmz", "cidr": "172.16.50.0/24", "contains": ["honeynet"] }
+      ],
+      "internet_exposure": "moderate",
+      "egress_policy": "proxy_only"
+    },
+    "scale": {
+      "workstations": 2000,
+      "servers": 120,
+      "vdi_seats": 400,
+      "ot_ics": false
+    },
+    "cloud": {
+      "providers": ["azure"],
+      "workload_style": "hybrid"
+    },
+    "sophos_stack": {
+      "firewall": true,
+      "endpoint_edr": true,
+      "mdr": true,
+      "email_security": true,
+      "mobile": false,
+      "xdr_queries_in_use": true,
+      "central_regions": ["US"]
+    },
+    "deception_risk_tolerance": "medium",
+    "constraints": {
+      "no_new_public_ips": false,
+      "regulated_environment": true,
+      "notes": ""
+    }
+  },
+  "deployment": {
+    "activeDirectory": {
+      "domainDN": "DC=corp,DC=example,DC=com",
+      "decoyOuName": "Decoys",
+      "honeySamAccountName": "svc_fakeappsvc",
+      "honeySpnServiceClass": "HTTP",
+      "honeySpnHost": "fakeappsvc.corp.example.com",
+      "passwordNeverExpires": false
+    },
+    "endpoint": {
+      "companyFolderName": "ExampleCorp",
+      "canarySubfolder": "Canary",
+      "canaryFileName": "Finance_Q1_Salaries.zip.txt",
+      "deployDesktopBait": false,
+      "desktopBaitFileName": "VPN_Client_Backup_OLD.zip.readme.txt",
+      "registryKeyRelative": "Canary"
+    },
+    "dockerCompose": {
+      "sshHostPort": 2222,
+      "webHostPort": 8080,
+      "webContainerPort": 8080
+    },
+    "terraformAws": {
+      "region": "us-east-1",
+      "name_prefix": "example-honeypot",
+      "vpc_cidr": "10.50.0.0/16",
+      "public_subnet_cidr": "10.50.1.0/24",
+      "siem_cidr": "10.0.5.0/24",
+      "ingress_cidrs": ["0.0.0.0/0"],
+      "unrestricted_egress_cidrs": ["0.0.0.0/0"],
+      "tags": {
+        "Customer": "ExampleCorp",
+        "CostCenter": "Security"
+      }
+    },
+    "sophos": {
+      "xdrFieldHints": {
+        "networkDestinationIp": "destination.ip",
+        "networkSourceIp": "source.ip",
+        "processCommandLine": "process.command_line",
+        "eventTypeNetwork": "network_connection",
+        "eventTypeProcess": "process"
+      },
+      "honeypotSubnetsForQuery": ["172.16.50.*"],
+      "corpSubnetsForQuery": ["10.10.*", "10.20.*"],
+      "allowlistScannerIps": [],
+      "honeyAccountsForQuery": ["svc_fakeappsvc"],
+      "canaryFilenameSubstring": "Finance_Q1_Salaries"
+    }
+  }
+}
