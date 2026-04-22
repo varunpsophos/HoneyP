@@ -4,6 +4,8 @@
 
 This repository helps you deploy honeypots, honeytokens, and Active Directory tripwires, then hook detections into **Sophos Central / XDR**. Every environment is different, so configuration lives in **one JSON profile per engagement**. Scripts generate the files Docker, Terraform, and analysts actually use.
 
+**New here?** Read **[USER_GUIDE.md](USER_GUIDE.md)** for a full end-user explanation of how the pieces work together, what to deploy when, and how this fits into Sophos.
+
 ---
 
 ## Why this exists
@@ -121,6 +123,7 @@ Think of **`deployment`** as the remote control:
 
 | Path | Purpose |
 |------|---------|
+| `USER_GUIDE.md` | Full end-user explanation (concepts, workflow, FAQ) |
 | `profile/customer-profile.example.json` | Safe template committed to Git |
 | `scripts/New-DeploymentArtifacts.ps1` | Profile → `.env`, Terraform JSON, XDR text |
 | `docker-compose.yml` | Cowrie-style SSH + HTTP echo |
