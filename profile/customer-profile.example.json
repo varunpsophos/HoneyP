@@ -1,5 +1,5 @@
 {
-  "version": "1.1",
+  "version": "1.2",
   "customer": {
     "id": "cust-example",
     "displayName": "Example Corp"
@@ -62,12 +62,101 @@
       "canaryFileName": "Finance_Q1_Salaries.zip.txt",
       "deployDesktopBait": false,
       "desktopBaitFileName": "VPN_Client_Backup_OLD.zip.readme.txt",
-      "registryKeyRelative": "Canary"
+      "registryKeyRelative": "Canary",
+      "databaseHoneyArtifacts": [
+        {
+          "relativePath": "Canary/db-credentials.env",
+          "contents": "# DECOY ONLY — no real secrets\nFAKE_JDBC=jdbc:sqlserver://honeypot-sql.internal;databaseName=Payroll_Fake;user=honey_reader;password=REPLACE_ME\n"
+        }
+      ]
     },
     "dockerCompose": {
       "sshHostPort": 2222,
       "webHostPort": 8080,
       "webContainerPort": 8080
+    },
+    "tierA": {
+      "smbHoneypot": {
+        "enabled": true,
+        "composeProfile": "smb",
+        "hostPort": 1445,
+        "volumeSharePath": "/share",
+        "shareName": "HONEY_SHARE",
+        "username": "honey",
+        "password": "REPLACE_SMB_HONEY_PASSWORD",
+        "shareSpecBrowse": "yes",
+        "shareSpecReadOnly": "no",
+        "shareSpecGuestOk": "no",
+        "shareSpecUsersList": "honey"
+      },
+      "dnsSinkhole": {
+        "enabled": true,
+        "composeProfile": "dns",
+        "hostPort": 5353,
+        "upstreamForwarders": ["8.8.8.8", "8.8.4.4"],
+        "authoritativeZones": [
+          {
+            "zone": "corp.deception.internal",
+            "records": [
+              { "fqdn": "wiki.corp.deception.internal", "ipv4": "172.16.50.80" },
+              { "fqdn": "jenkins.corp.deception.internal", "ipv4": "172.16.50.80" }
+            ]
+          }
+        ]
+      },
+      "rdpTcpTrap": {
+        "enabled": true,
+        "composeProfile": "rdp",
+        "hostPort": 3389,
+        "note": "Minimal TCP listener logging connects — not a full RDP protocol stack."
+      },
+      "ldapHoneyPot": {
+        "enabled": true,
+        "composeProfile": "ldap",
+        "hostPort": 1389,
+        "ldapRoot": "dc=honey,dc=local",
+        "adminUsername": "admin",
+        "adminPassword": "REPLACE_LDAP_ADMIN_PASSWORD",
+        "bindUsersCsv": "honeysvc,honeyadm",
+        "bindPasswordsCsv": "REPLACE_PASSWORD_1,REPLACE_PASSWORD_2"
+      },
+      "canaryTokens": {
+        "documentationOnly": true,
+        "examples": [
+          "Use external DNS/web canary tokens (e.g. canarytokens.org / vendor) for callback alerts.",
+          "Store issued URLs under your incident tracking — not in Git."
+        ]
+      }
+    },
+    "tierB": {
+      "firewallLoggingContract": {
+        "cefDeviceVendor": "Sophos",
+        "recommendedFields": ["decoy_id", "decoy_segment", "customer_id", "nat_dst_ip", "nat_dst_port"],
+        "notes": "Normalize honeypot DNAT rules so syslog parsers can correlate with XDR."
+      },
+      "sophosPolicyPack": {
+        "deviceNamePrefix": "HP-",
+        "recommendedTags": ["role:honeypot", "env:dmz"],
+        "isolateEndpointOnHoneyTouch": true,
+        "notes": "Tag honeypot hosts and tune policies so decoys do not inherit desktop malware cleanup delays."
+      }
+    },
+    "tierC": {
+      "rotation": {
+        "canaryFilenameRotateDays": 90,
+        "honeyPasswordRotateDays": 90,
+        "reviewCalendarInvite": false,
+        "notes": "After rotation, rerun endpoint + AD scripts and regenerate artifacts."
+      },
+      "kpis": {
+        "trackMeanTimeToDetectDecoy": true,
+        "trackHighConfidenceAlertsPerWeek": true,
+        "sophosCentralApiNotes": "Use documented Query API / reporting exports — automate weekly CSV if allowed."
+      },
+      "profileValidation": {
+        "failOnCidrOverlap": true,
+        "reservedHostPorts": [2222, 8080, 1445, 5353, 3389, 1389]
+      }
     },
     "terraformAws": {
       "region": "us-east-1",
@@ -86,6 +175,7 @@
       "xdrFieldHints": {
         "networkDestinationIp": "destination.ip",
         "networkSourceIp": "source.ip",
+        "networkDestinationPort": "destination.port",
         "processCommandLine": "process.command_line",
         "eventTypeNetwork": "network_connection",
         "eventTypeProcess": "process"
@@ -94,7 +184,8 @@
       "corpSubnetsForQuery": ["10.10.*", "10.20.*"],
       "allowlistScannerIps": [],
       "honeyAccountsForQuery": ["svc_fakeappsvc"],
-      "canaryFilenameSubstring": "Finance_Q1_Salaries"
+      "canaryFilenameSubstring": "Finance_Q1_Salaries",
+      "includeProtocolPortQueries": true
     }
   }
 }

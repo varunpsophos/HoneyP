@@ -13,9 +13,11 @@ This repository helps you deploy honeypots, honeytokens, and Active Directory tr
 Attackers probe SSH, RDP, web endpoints, shares, and identities. Low-noise **decoys** buy time and signal when someone touches something they should never find. This kit gives you:
 
 - **Docker** honeypots (SSH + simple web listener) with ports driven by config  
+- **Optional Tier A** extras in **`docker-compose.tiers.yml`**: SMB, CoreDNS decoy zones, **RDP TCP trap**, LDAP honey binds (plus canary-token guidance)  
+- **Tier B / C** documentation for **firewall log contracts**, **Sophos policy naming**, **rotation/KPIs**, and **`Test-CustomerProfile.ps1`** validation  
 - **Terraform** for an isolated AWS “honeynet-style” VPC pattern  
-- **PowerShell** for AD honey objects and endpoint canary files  
-- **Starter XDR queries** generated from *your* subnets and naming—not generic examples  
+- **PowerShell** for AD honey objects, endpoint canaries, and fake DB connection bait  
+- **Starter XDR queries** (including optional port-scoped rows) from *your* subnets—not generic examples  
 
 Nothing here replaces your change-control, firewall policy, or MDR runbooks. It **does** give you repeatable artifacts you can review and ship safely.
 
@@ -70,9 +72,11 @@ That creates (locally, not safe to commit):
 
 | Output | What it’s for |
 |--------|----------------|
-| `.env` | Docker Compose port variables |
+| `.env` | Docker Compose port variables (core + Tier A listeners when enabled) |
 | `terraform/customer.auto.tfvars.json` | Terraform variables (auto-loaded) |
 | `sophos/xdr-queries.generated.txt` | Paste/tune in Sophos Live Discover |
+| `generated/coredns/Corefile` | CoreDNS zones when **Tier A DNS** is enabled |
+| `generated/run-extended-compose.(sh|ps1)` | Starts **`docker-compose.tiers.yml`** with the right **`--profile`** flags |
 
 ### 4. Start the honeypots (optional smoke test)
 
@@ -81,6 +85,17 @@ docker compose up -d
 ```
 
 Default ports are **2222** (SSH honeypot) and **8080** (web echo) if you skip the generator; with a generated `.env`, ports match your profile.
+
+### 4b. Optional: Tier A protocol stack (SMB, DNS, RDP trap, LDAP)
+
+If `deployment.tierA` has services **enabled** in your profile and you regenerated artifacts:
+
+```bash
+chmod +x generated/run-extended-compose.sh
+./generated/run-extended-compose.sh
+```
+
+Or run **`generated/run-extended-compose.ps1`** on Windows. See **[docs/tier-a-protocol-decoys.md](docs/tier-a-protocol-decoys.md)** for behavior and ports (defaults avoid binding **53**/**445** on privileged macOS/Linux hosts).
 
 ### 5. Optional: AWS network shell
 
@@ -114,8 +129,11 @@ Think of **`deployment`** as the remote control:
 | `dockerCompose` | `.env` → `docker-compose.yml` |
 | `terraformAws` | `terraform/customer.auto.tfvars.json` |
 | `sophos` | `sophos/xdr-queries.generated.txt` |
+| `tierA` | `.env`, `generated/coredns/`, `generated/run-extended-compose.*`, `docker-compose.tiers.yml` |
+| `tierB` | Documented playbook—firewall syslog fields + Sophos tagging intent (`docs/tier-b-sophos-integration.md`) |
+| `tierC` | Rotation/KPI hints + `Test-CustomerProfile.ps1` (`docs/tier-c-operations.md`) |
 
-`sophos.xdrFieldHints` helps generated queries match **your** tenant’s field names—they still vary by Sophos version, so plan a quick validation in Live Discover after the first alerts.
+`sophos.xdrFieldHints` helps generated queries match **your** tenant’s field names—they still vary by Sophos version, so plan a quick validation in Live Discover after the first alerts. Use **`includeProtocolPortQueries`** for SMB/RDP/LDAP/DNS predicates.
 
 ---
 
@@ -124,12 +142,16 @@ Think of **`deployment`** as the remote control:
 | Path | Purpose |
 |------|---------|
 | `USER_GUIDE.md` | Full end-user explanation (concepts, workflow, FAQ) |
+| `docs/tier-*.md` | Tier A/B/C reference (protocol decoys, Sophos ops, KPIs / validation) |
 | `profile/customer-profile.example.json` | Safe template committed to Git |
-| `scripts/New-DeploymentArtifacts.ps1` | Profile → `.env`, Terraform JSON, XDR text |
+| `scripts/New-DeploymentArtifacts.ps1` | Profile → `.env`, Terraform JSON, CoreDNS, compose helper, XDR text |
+| `scripts/Test-CustomerProfile.ps1` | Optional profile validation (ports, CIDR shapes, LDAP CSV) |
 | `docker-compose.yml` | Cowrie-style SSH + HTTP echo |
+| `docker-compose.tiers.yml` | SMB, DNS, RDP trap, LDAP (Compose **profiles**) |
+| `containers/rdp-tcp-trap/` | Minimal Python **TCP 3389** listener (build via compose `--build`) |
 | `terraform/` | Minimal isolated VPC pattern for honeypots |
 | `scripts/ad-deception.ps1` | Honey OU / user / SPN |
-| `scripts/endpoint-honeytokens.ps1` | Canary files + registry marker |
+| `scripts/endpoint-honeytokens.ps1` | Canary files, registry marker, optional DB-decoy files |
 | `.env.example` | Documents Compose variables |
 
 Generated files (`customer-profile.json`, `.env`, etc.) are listed in `.gitignore`.

@@ -1,6 +1,9 @@
 # macOS
 .DS_Store
 
+# Generated local configs (CoreDNS, compose helpers)
+generated/
+
 # Customer-specific — never commit real engagement data
 .env
 profile/customer-profile.json

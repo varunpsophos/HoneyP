@@ -1,0 +1,57 @@
+# Optional deception services — use with docker-compose.yml and selected --profile flags.
+# Run scripts/New-DeploymentArtifacts.ps1 first; then see generated/run-extended-compose.txt
+
+services:
+  smb-hp:
+    profiles: ["smb"]
+    image: dperson/samba:latest
+    restart: unless-stopped
+    networks:
+      - honeynet
+    tmpfs:
+      - /share
+    ports:
+      - "${HONEYPOT_SMB_HOST_PORT:-1445}:445"
+    command: >
+      -u "${HONEYPOT_SMB_USER}:${HONEYPOT_SMB_PASSWORD}"
+      -s "${HONEYPOT_SMB_SHARE_SPEC}"
+
+  dns-hp:
+    profiles: ["dns"]
+    image: coredns/coredns:latest
+    restart: unless-stopped
+    networks:
+      - honeynet
+    volumes:
+      - ./generated/coredns:/etc/coredns:ro
+    ports:
+      - "${HONEYPOT_DNS_HOST_PORT:-5353}:53/udp"
+      - "${HONEYPOT_DNS_HOST_PORT:-5353}:53/tcp"
+    command: -conf /etc/coredns/Corefile
+
+  rdp-hp:
+    profiles: ["rdp"]
+    build:
+      context: ./containers/rdp-tcp-trap
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    networks:
+      - honeynet
+    ports:
+      - "${HONEYPOT_RDP_HOST_PORT:-3389}:3389"
+
+  ldap-hp:
+    profiles: ["ldap"]
+    image: bitnami/openldap:latest
+    restart: unless-stopped
+    networks:
+      - honeynet
+    environment:
+      LDAP_ROOT: ${HONEYPOT_LDAP_ROOT:-dc=honey,dc=local}
+      LDAP_ADMIN_USERNAME: ${HONEYPOT_LDAP_ADMIN_USER:-admin}
+      LDAP_ADMIN_PASSWORD: ${HONEYPOT_LDAP_ADMIN_PASSWORD:-ChangeMeHoneyOnly}
+      LDAP_USERS: ${HONEYPOT_LDAP_USERS:-honeysvc}
+      LDAP_PASSWORDS: ${HONEYPOT_LDAP_PASSWORDS:-HoneyLDAPOnlyChangeMe}
+    ports:
+      - "${HONEYPOT_LDAP_HOST_PORT:-1389}:389"
+

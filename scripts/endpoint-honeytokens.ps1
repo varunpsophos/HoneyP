@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Deploys canary file paths and a registry seed for EDR / XDR correlation.
+    Deploys canary file paths, registry seed, and optional database-decoy files — driven by parameters or customer profile.
 
 .PARAMETER ProfilePath
     Path to customer profile; uses deployment.endpoint.* when individual parameters are omitted.
 
 .NOTES
-    Deploy via Intune/SCCM as SYSTEM where possible. Desktop bait is off by default when using profile mirroring deployDesktopBait:false.
+    Deploy via Intune/SCCM as SYSTEM where possible. Desktop bait follows deployDesktopBait from profile unless overridden.
 #>
 
 [CmdletBinding()]
@@ -22,6 +22,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+$ep = $null
 if ($ProfilePath) {
     if (-not (Test-Path -LiteralPath $ProfilePath)) {
         throw "Profile not found: $ProfilePath"
@@ -64,6 +65,20 @@ if ($DeployDesktopBait -and $env:USERNAME -ne 'SYSTEM' -and $env:USERPROFILE) {
     if (Test-Path $desktopDir) {
         "CANARY desktop bait" | Set-Content -Path $DesktopBait -Encoding ASCII -ErrorAction SilentlyContinue
     }
+}
+
+if ($ep -and $ep.PSObject.Properties.Name -contains 'databaseHoneyArtifacts' -and $ep.databaseHoneyArtifacts) {
+    $root = Join-Path $env:ProgramData $CompanyFolderName
+    foreach ($a in @($ep.databaseHoneyArtifacts)) {
+        $rel = ([string]$a.relativePath) -replace '/', [IO.Path]::DirectorySeparatorChar
+        $dest = Join-Path $root $rel
+        $dir = Split-Path $dest -Parent
+        if (-not (Test-Path -LiteralPath $dir)) {
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        }
+        Set-Content -LiteralPath $dest -Value ([string]$a.contents) -Encoding UTF8
+    }
+    Write-Host "Database honey artifacts written under $root" -ForegroundColor Green
 }
 
 $RegPath = "HKLM:\SOFTWARE\$CompanyFolderName\$RegistryKeyRelative"

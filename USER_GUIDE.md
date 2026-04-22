@@ -30,16 +30,21 @@ Think of **one JSON file per customer** as the **single source of truth** for *t
 customer-profile.json  (you create this from the example; not committed to Git)
         │
         ├── scripts/New-DeploymentArtifacts.ps1
-        │         ├── writes .env              → Docker Compose picks up ports
+        │         ├── writes .env              → Docker Compose picks up ports (core + Tier A)
         │         ├── writes terraform/customer.auto.tfvars.json  → Terraform
-        │         └── writes sophos/xdr-queries.generated.txt       → analysts / hunts
+        │         ├── writes sophos/xdr-queries.generated.txt       → analysts / hunts
+        │         ├── writes generated/coredns/Corefile          → CoreDNS (Tier A DNS)
+        │         └── writes generated/run-extended-compose.*    → helper to start Tier A profiles
         │
         ├── scripts/ad-deception.ps1          → creates AD OU / user / SPN (reads profile)
-        └── scripts/endpoint-honeytokens.ps1 → drops canary files (reads profile)
+        ├── scripts/endpoint-honeytokens.ps1 → canaries, registry, DB-decoy files (reads profile)
+        └── scripts/Test-CustomerProfile.ps1 → optional validation (Tier C)
 
-docker-compose.yml     → runs SSH + web honeypots (reads .env)
+docker-compose.yml       → SSH + web honeypots (reads .env)
 
-terraform/             → optional isolated AWS VPC for honeypots
+docker-compose.tiers.yml → SMB, DNS, RDP trap, LDAP (Compose profiles — optional)
+
+terraform/               → optional isolated AWS VPC for honeypots
 
 Sophos (Firewall / Endpoint / XDR) → you connect logs and alerts here in your tenant
 ```
@@ -97,6 +102,18 @@ This repository **does not log in to Sophos for you**. You (or your MDR provider
 
 **Field names** in XDR queries (e.g. `destination.ip` vs something else) **vary by tenant and Sophos version**. The profile includes optional **`xdrFieldHints`** to get closer; always **spot-check** a query in the UI before you rely on it for alerting.
 
+### 3.6 Optional tiers A–C (extended decoys and ops)
+
+The profile can carry three optional **layers** under `deployment`:
+
+| Tier | Purpose | Where it lives |
+|------|---------|----------------|
+| **A** | Extra protocol decoys: SMB share, CoreDNS sinkholes, RDP **TCP trap**, OpenLDAP honey binds, plus guidance for external canary tokens | [docs/tier-a-protocol-decoys.md](docs/tier-a-protocol-decoys.md) |
+| **B** | Firewall **logging field** conventions and Sophos **naming / isolation** intent | [docs/tier-b-sophos-integration.md](docs/tier-b-sophos-integration.md) |
+| **C** | Rotation cadence, KPI ideas, and **`Test-CustomerProfile.ps1`** validation | [docs/tier-c-operations.md](docs/tier-c-operations.md) |
+
+Tier A containers are defined in **`docker-compose.tiers.yml`** and started with the **generated helper** after you run **`New-DeploymentArtifacts.ps1`**. Core SSH + web stay on **`docker compose up`** with **`docker-compose.yml`** only.
+
 ---
 
 ## 4. End-to-end workflow (recommended)
@@ -111,12 +128,14 @@ This repository **does not log in to Sophos for you**. You (or your MDR provider
 ### For each deployment / update
 
 1. Fill or update **`deployment`** (and **`discovery`** for documentation).  
-2. Run **`New-DeploymentArtifacts.ps1`** against `customer-profile.json`.  
-3. Apply **Terraform** if you use AWS (`terraform init` / `apply` from the `terraform/` folder).  
-4. Start honeypots: **`docker compose up -d`** from the repo root (after `.env` exists).  
-5. Run **AD** and **endpoint** scripts where appropriate, with **`-ProfilePath`** pointing at the same JSON.  
-6. In Sophos: **import/tune** generated XDR queries, attach **responses** (isolate, block IP, ticket to MDR) per your governance.  
-7. **Change firewall / routing** so honeypots cannot pivot into production; allow only what you explicitly need (agent updates, syslog, etc.).
+2. Optionally run **`Test-CustomerProfile.ps1`** to catch duplicate ports / bad CIDR shapes.  
+3. Run **`New-DeploymentArtifacts.ps1`** against `customer-profile.json`.  
+4. Apply **Terraform** if you use AWS (`terraform init` / `apply` from the `terraform/` folder).  
+5. Start core honeypots: **`docker compose up -d`** from the repo root (after `.env` exists).  
+6. If **Tier A** is enabled in the profile, run **`generated/run-extended-compose.sh`** (or **`.ps1`**) so SMB/DNS/RDP/LDAP profiles come up—**after** reviewing the generated compose command.  
+7. Run **AD** and **endpoint** scripts where appropriate, with **`-ProfilePath`** pointing at the same JSON.  
+8. In Sophos: **import/tune** generated XDR queries, attach **responses** (isolate, block IP, ticket to MDR) per your governance.  
+9. **Change firewall / routing** so honeypots cannot pivot into production; allow only what you explicitly need (agent updates, syslog, etc.).
 
 ### When something changes mid-engagement
 
@@ -169,6 +188,7 @@ Treat it like **sensitive infrastructure detail**—it describes your network la
 
 - **[README.md](README.md)** — Quick start, clone instructions, publishing to GitHub.  
 - **`profile/customer-profile.example.json`** — Annotate a copy into `customer-profile.json` for your environment.  
-- **`sophos/xdr-queries.example.txt`** — Illustration only; rely on **`xdr-queries.generated.txt`** from your profile.
+- **`sophos/xdr-queries.example.txt`** — Illustration only; rely on **`xdr-queries.generated.txt`** from your profile.  
+- **[docs/tier-a-protocol-decoys.md](docs/tier-a-protocol-decoys.md)**, **[tier-b-sophos-integration.md](docs/tier-b-sophos-integration.md)**, **[tier-c-operations.md](docs/tier-c-operations.md)** — Tier A/B/C detail.
 
 If you maintain this internally, consider a one-page **runbook** per customer listing: honeypot IPs, honey SAM name, canary paths, and on-call escalation—this guide stays generic; your runbook is specific.
